@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数字順番押しゲーム</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  font-family: sans-serif;
+  background: #eaf6ff;
+  overflow: hidden;
+}
+
+body {
+  text-align: center;
+}
+
+.screen {
+  display: none;
+  width: 100%;
+  height: 100vh;
+}
+
+.screen.active {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* タイトル画面 */
+#title,
+#clear {
+  padding: 16px;
+}
+
+h1 {
+  margin: 0 0 16px;
+  font-size: clamp(28px, 3.2vw, 36px);
+  line-height: 1.3;
+  color: #1565c0;
+}
+
+button {
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: clamp(15px, 1.8vw, 19px);
+}
+
+.main-btn {
+  background: #2196f3;
+  color: white;
+  padding: 12px 24px;
+  min-width: 170px;
+}
+
+.sub-btn {
+  background: white;
+  color: #1565c0;
+  border: 2px solid #2196f3;
+  padding: 10px 20px;
+  min-width: 170px;
+}
+
+/* ゲーム画面 */
+#game {
+  justify-content: flex-start;
+  padding: 10px 10px 64px;
+  gap: 8px;
+}
+
+.info-wrap {
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.info {
+  font-size: clamp(17px, 2vw, 22px);
+  font-weight: bold;
+  line-height: 1.25;
+  color: #0d47a1;
+}
+
+.board-wrap {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+.board {
+  width: min(92vw, 430px);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.number {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  font-size: clamp(20px, 2.2vw, 28px);
+  font-weight: bold;
+  background: white;
+  color: #0d47a1;
+  border-radius: 14px;
+  padding: 0;
+}
+
+.wrong {
+  background: #ffd6d6;
+}
+
+.footer {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  background: #ffffff;
+  padding: 6px 0 8px;
+  box-shadow: 0 -2px 8px rgba(0,0,0,0.08);
+}
+
+.footer .sub-btn {
+  min-width: 160px;
+  padding: 9px 18px;
+  font-size: clamp(14px, 1.6vw, 18px);
+}
+
+/* クリア画面 */
+.result-text {
+  margin: 0 0 16px;
+  font-size: clamp(20px, 2.4vw, 28px);
+  font-weight: bold;
+  color: #ff6f00;
+}
+
+.clear-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+@media (max-width: 480px) {
+  #game {
+    padding: 8px 8px 60px;
+    gap: 6px;
+  }
+
+  .board {
+    width: min(94vw, 380px);
+    gap: 7px;
+  }
+
+  .number {
+    border-radius: 12px;
+  }
+
+  .main-btn {
+    min-width: 150px;
+    padding: 11px 20px;
+  }
+
+  .sub-btn {
+    min-width: 150px;
+    padding: 9px 18px;
+  }
+
+  .footer .sub-btn {
+    min-width: 145px;
+    padding: 8px 16px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<!-- タイトル画面 -->
+<div id="title" class="screen active">
+  <h1>数字順番押しゲーム</h1>
+  <button class="main-btn" onclick="startGame()">スタート</button>
+</div>
+
+<!-- ゲーム画面 -->
+<div id="game" class="screen">
+  <div class="info-wrap">
+    <div class="info" id="next">次：1</div>
+    <div class="info" id="time">時間：0.00秒</div>
+  </div>
+
+  <div class="board-wrap">
+    <div id="board" class="board"></div>
+  </div>
+
+  <div class="footer">
+    <button class="sub-btn" onclick="goTitle()">タイトルに戻る</button>
+  </div>
+</div>
+
+<!-- クリア画面 -->
+<div id="clear" class="screen">
+  <h1>ゲームクリア</h1>
+  <div class="result-text" id="result"></div>
+
+  <div class="clear-buttons">
+    <button class="main-btn" onclick="startGame()">もう一度する</button>
+    <button class="sub-btn" onclick="goTitle()">タイトルに戻る</button>
+  </div>
+</div>
+
+<script>
+let next = 1;
+let startTime;
+let timer;
+
+const correctSound = new Audio("correct.mp3");
+const wrongSound = new Audio("wrong.mp3");
+
+correctSound.preload = "auto";
+wrongSound.preload = "auto";
+
+function show(id) {
+  document.querySelectorAll(".screen").forEach(screen => {
+    screen.classList.remove("active");
+  });
+  document.getElementById(id).classList.add("active");
+}
+
+function shuffle(arr) {
+  const copied = [...arr];
+  for (let i = copied.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copied[i], copied[j]] = [copied[j], copied[i]];
+  }
+  return copied;
+}
+
+function startGame() {
+  next = 1;
+  document.getElementById("next").textContent = "次：1";
+  document.getElementById("time").textContent = "時間：0.00秒";
+
+  correctSound.load();
+  wrongSound.load();
+
+  show("game");
+
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+
+  const nums = shuffle([...Array(20)].map((_, i) => i + 1));
+
+  nums.forEach(n => {
+    const btn = document.createElement("button");
+    btn.textContent = n;
+    btn.className = "number";
+
+    btn.onclick = () => {
+      if (n === next) {
+        correctSound.currentTime = 0;
+        correctSound.play().catch(() => {});
+
+        btn.style.visibility = "hidden";
+        next++;
+
+        if (next > 20) {
+          clearInterval(timer);
+          const t = ((Date.now() - startTime) / 1000).toFixed(2);
+          document.getElementById("result").textContent = "時間：" + t + "秒";
+          show("clear");
+        } else {
+          document.getElementById("next").textContent = "次：" + next;
+        }
+      } else {
+        wrongSound.currentTime = 0;
+        wrongSound.play().catch(() => {});
+
+        btn.classList.add("wrong");
+        setTimeout(() => {
+          btn.classList.remove("wrong");
+        }, 250);
+      }
+    };
+
+    board.appendChild(btn);
+  });
+
+  clearInterval(timer);
+  startTime = Date.now();
+
+  timer = setInterval(() => {
+    const t = ((Date.now() - startTime) / 1000).toFixed(2);
+    document.getElementById("time").textContent = "時間：" + t + "秒";
+  }, 50);
+}
+
+function goTitle() {
+  clearInterval(timer);
+  show("title");
+}
+</script>
+
+</body>
+</html>
